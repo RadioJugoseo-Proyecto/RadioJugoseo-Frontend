@@ -19,6 +19,44 @@ export function leerSesion() {
 
     const sesion = JSON.parse(texto)
 
+    // Sesiones autenticadas mediante Spring Boot y JWT
+    if (sesion?.origen === 'api') {
+      const correo =
+        typeof sesion.correo === 'string'
+          ? normalizarCorreo(sesion.correo)
+          : ''
+
+      const rolValido = [
+        'Cliente',
+        'Locutor',
+        'Administrador',
+      ].includes(sesion.rol)
+
+      const sesionValida =
+        rolValido &&
+        !validarCorreoParaRol(correo, sesion.rol) &&
+        typeof sesion.usuario === 'string' &&
+        Boolean(sesion.usuario.trim()) &&
+        Number.isSafeInteger(sesion.cuentaId) &&
+        sesion.cuentaId > 0 &&
+        typeof sesion.token === 'string' &&
+        Boolean(sesion.token.trim()) &&
+        typeof sesion.tokenRenovacion === 'string' &&
+        Boolean(sesion.tokenRenovacion.trim())
+
+      if (!sesionValida) {
+        eliminarSesion()
+        return null
+      }
+
+      return {
+        ...sesion,
+        correo,
+        usuario: sesion.usuario.trim(),
+        tipo: sesion.tipo || null,
+      }
+    }
+
     if (
       !sesion ||
       typeof sesion.correo !== 'string'

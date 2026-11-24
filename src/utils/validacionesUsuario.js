@@ -55,11 +55,11 @@ export function validarUsuarioInterno(datos, usuarios = []) {
 
   if (
     typeof datos.password !== 'string' ||
-    datos.password.length < 4 ||
+    datos.password.length < 8 ||
     datos.password.length > 10
   ) {
     errores.password =
-      'La contraseña debe tener entre 4 y 10 caracteres.'
+      'La contraseña debe tener entre 8 y 10 caracteres.'
   }
 
   if (
@@ -116,9 +116,9 @@ export function validarEdicionUsuario(datos, usuario) {
   ) {
     errores.password = 'Ingresa una contraseña válida.'
   } else if (datos.password || datos.passwordConfirm) {
-    if (datos.password.length < 4 || datos.password.length > 10) {
+    if (datos.password.length < 8 || datos.password.length > 10) {
       errores.password =
-        'La contraseña debe tener entre 4 y 10 caracteres.'
+        'La contraseña debe tener entre 8 y 10 caracteres.'
     }
 
     if (datos.passwordConfirm !== datos.password) {

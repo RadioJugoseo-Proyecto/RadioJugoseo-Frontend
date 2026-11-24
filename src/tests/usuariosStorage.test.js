@@ -65,8 +65,8 @@ function datosCreacion(cambios = {}) {
     apellido: 'Soto',
     correo: 'pedro.locutor@jugoseo.com',
     rol: 'Locutor',
-    password: 'clave',
-    passwordConfirm: 'clave',
+    password: 'clave123',
+    passwordConfirm: 'clave123',
     ...cambios,
   }
 }

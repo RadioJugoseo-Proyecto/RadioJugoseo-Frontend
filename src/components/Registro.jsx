@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { regionesComunas } from '../data/regionesComunas.js'
-import { usuariosDemo } from '../data/usuariosDemo.js'
 import { validarRegistro } from '../utils/validacionesRegistro.js'
+import { solicitarApi } from '../services/api.js'
 
 const valoresIniciales = {
   nombre: '',
@@ -59,9 +59,9 @@ const campos = [
     etiqueta: 'Contraseña',
     tipo: 'password',
     ancho: 'col-md-6',
-    minLength: 4,
+    minLength: 8,
     maxLength: 10,
-    placeholder: '4 a 10 caracteres',
+    placeholder: '8 a 10 caracteres',
     obligatorio: true,
   },
   {
@@ -69,7 +69,7 @@ const campos = [
     etiqueta: 'Confirmar contraseña',
     tipo: 'password',
     ancho: 'col-md-6',
-    minLength: 4,
+    minLength: 8,
     maxLength: 10,
     placeholder: 'Repite tu contraseña',
     obligatorio: true,
@@ -98,6 +98,7 @@ export default function Registro() {
   const [tocados, setTocados] = useState({})
   const [mensaje, setMensaje] = useState('')
   const [exito, setExito] = useState(false)
+  const [enviando, setEnviando] = useState(false)
 
   const comunas = regionesComunas[datos.region] || []
 
@@ -146,8 +147,12 @@ export default function Registro() {
     return datos[nombre] ? 'is-valid' : ''
   }
 
-  function crearCuenta(evento) {
+  async function crearCuenta(evento) {
     evento.preventDefault()
+
+    if (enviando) {
+      return
+    }
 
     const nuevosErrores = validarRegistro(datos)
 
@@ -164,86 +169,50 @@ export default function Registro() {
       return
     }
 
-    const correo = datos.correo.trim().toLowerCase()
-    const run = datos.run.trim().toUpperCase()
+    const datosRegistro = {
+      nombre: datos.nombre.trim(),
+      apellido: datos.apellido.trim(),
+      correo: datos.correo.trim().toLowerCase(),
+      run: datos.run.trim().toUpperCase(),
+      password: datos.password,
+      fechaNacimiento: datos.fechaNacimiento || null,
+      direccion: datos.direccion.trim() || null,
+      region: datos.region,
+      comuna: datos.comuna,
+      tipo: datos.tipo,
+    }
+
+    setEnviando(true)
 
     try {
-      const lista = JSON.parse(
-        localStorage.getItem('jugoseoRadioescuchas') || '[]',
-      )
-
-      if (!Array.isArray(lista)) {
-        throw new Error('El listado de usuarios no es válido')
-      }
-
-      const correoExiste =
-        usuariosDemo.some(
-          (usuario) => usuario.correo.toLowerCase() === correo,
-        ) ||
-        lista.some(
-          (usuario) =>
-            String(usuario?.correo || '').toLowerCase() === correo,
-        )
-
-      const runExiste = lista.some(
-        (usuario) =>
-          String(usuario?.run || '').toUpperCase() === run,
-      )
-
-      const duplicados = {}
-
-      if (correoExiste) {
-        duplicados.correo =
-          'Este correo ya está registrado o pertenece a una cuenta de demostración.'
-      }
-
-      if (runExiste) {
-        duplicados.run = 'Ya existe una cuenta registrada con este RUN.'
-      }
-
-      if (Object.keys(duplicados).length > 0) {
-        setErrores(duplicados)
-        setMensaje(
-          'No se creó la cuenta. Revisa el correo y el RUN ingresados.',
-        )
-        return
-      }
-
-      const nuevaCuenta = {
-        id: `usuario-${crypto.randomUUID()}`,
-        versionCuenta: 0,
-        nombre: datos.nombre.trim(),
-        apellido: datos.apellido.trim(),
-        correo,
-        run,
-        region: datos.region,
-        comuna: datos.comuna,
-        tipo: datos.tipo,
-        rol: 'Cliente',
-        password: datos.password,
-        fechaNacimiento: datos.fechaNacimiento || null,
-        direccion: datos.direccion.trim() || null,
-        fechaCreacion: new Date().toISOString(),
-      }
-
-      localStorage.setItem(
-        'jugoseoRadioescuchas',
-        JSON.stringify([...lista, nuevaCuenta]),
-      )
+      const respuesta = await solicitarApi('/api/v1/auth/registro', {
+        metodo: 'POST',
+        datos: datosRegistro,
+      })
 
       setDatos({ ...valoresIniciales })
       setErrores({})
       setTocados({})
       setExito(true)
       setMensaje(
-        `¡Listo, ${nuevaCuenta.nombre}! Tu cuenta como ` +
-          `${nuevaCuenta.tipo} fue creada. Vuelve a la portada para iniciar sesión.`,
+        `¡Listo, ${respuesta.nombre}! Tu cuenta como ` +
+          `${datosRegistro.tipo} fue creada. Vuelve a la portada para iniciar sesión.`,
       )
-    } catch {
-      setMensaje(
-        'No se pudo leer o guardar el registro local. ' +
-          'Revisa el almacenamiento del navegador. No se reemplazaron tus datos.',
-      )
+    } catch (error) {
+      const mensajeError =
+        error instanceof Error
+          ? error.message
+          : 'No se pudo crear la cuenta.'
+
+      if (/correo.*registrad/i.test(mensajeError)) {
+        setErrores({ correo: mensajeError })
+      } else if (/run.*registrad/i.test(mensajeError)) {
+        setErrores({ run: mensajeError })
+      }
+
+      setMensaje(mensajeError)
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -447,8 +416,9 @@ export default function Registro() {
           <button
             type="submit"
             className="btn jugoseo-btn-login w-100 mt-4"
+            disabled={enviando}
           >
-            Crear cuenta
+            {enviando ? 'Creando cuenta...' : 'Crear cuenta'}
           </button>
         </form>
       </div>

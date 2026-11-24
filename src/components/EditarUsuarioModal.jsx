@@ -28,6 +28,7 @@ export default function EditarUsuarioModal({
 
   const [errores, setErrores] = useState({})
   const [errorGuardado, setErrorGuardado] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
   const roles = usuario.rol === 'Cliente'
     ? ['Cliente']
@@ -48,9 +49,13 @@ export default function EditarUsuarioModal({
 
     setErrorGuardado('')
   }
-
-  function enviar(evento) {
+  
+  async function enviar(evento) {
     evento.preventDefault()
+
+    if (guardando) {
+      return
+    }
 
     const nuevosErrores = validarEdicionUsuario(
       datos,
@@ -64,10 +69,25 @@ export default function EditarUsuarioModal({
       return
     }
 
-    const resultado = guardar(datos)
+    setGuardando(true)
 
-    if (!resultado.ok) {
-      setErrorGuardado(resultado.mensaje)
+    try {
+      const resultado = await guardar(datos)
+
+      if (!resultado?.ok) {
+        setErrorGuardado(
+          resultado?.mensaje ||
+            'No se pudo actualizar la cuenta.',
+        )
+      }
+    } catch (error) {
+      setErrorGuardado(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar la cuenta.',
+      )
+    } finally {
+      setGuardando(false)
     }
   }
 
@@ -120,6 +140,7 @@ export default function EditarUsuarioModal({
                 id={`editar-usuario-${nombre}`}
                 name={nombre}
                 type={tipo}
+                minLength={tipo === 'password' ? 8 : undefined}
                 maxLength={maximo}
                 className={`form-control jugoseo-input ${
                   errores[nombre] ? 'is-invalid' : ''
@@ -207,6 +228,7 @@ export default function EditarUsuarioModal({
 
           <p className="jugoseo-card-texto">
             Deja ambas contraseñas vacías para conservar la actual.
+            Si deseas cambiarla, ingresa entre 8 y 10 caracteres.
             Guardar requerirá que esta cuenta vuelva a iniciar sesión.
           </p>
 
@@ -222,8 +244,9 @@ export default function EditarUsuarioModal({
             <button
               type="submit"
               className="btn jugoseo-btn-login"
+              disabled={guardando}
             >
-              Guardar cambios
+              {guardando ? 'Guardando...' : 'Guardar cambios'}
             </button>
           </div>
         </form>

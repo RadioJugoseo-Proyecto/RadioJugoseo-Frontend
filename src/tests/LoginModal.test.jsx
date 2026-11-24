@@ -1,6 +1,7 @@
 import {
   render,
   screen,
+  waitFor,
 } from '@testing-library/react'
 
 import userEvent from '@testing-library/user-event'
@@ -20,14 +21,21 @@ import {
 } from 'vitest'
 
 import LoginModal from '../components/LoginModal.jsx'
+import { solicitarApi } from '../services/api.js'
 
-import {
-  buscarCuentaPorCorreo,
-} from '../utils/cuentasLectura.js'
-
-vi.mock('../utils/cuentasLectura.js', () => ({
-  buscarCuentaPorCorreo: vi.fn(),
+vi.mock('../services/api.js', () => ({
+  solicitarApi: vi.fn(),
 }))
+
+const RESPUESTA_LOGIN = {
+  token: 'jwt-acceso-de-prueba',
+  tipoToken: 'Bearer',
+  id: 101,
+  nombre: 'Ana Pérez',
+  correo: 'ana@gmail.com',
+  rol: 'Cliente',
+  tokenRenovacion: 'jwt-renovacion-de-prueba',
+}
 
 function RutaActual() {
   const ubicacion = useLocation()
@@ -44,11 +52,7 @@ function montarLogin() {
 
   render(
     <MemoryRouter initialEntries={['/']}>
-      <LoginModal
-        mostrar
-        cerrar={cerrar}
-      />
-
+      <LoginModal mostrar cerrar={cerrar} />
       <RutaActual />
     </MemoryRouter>,
   )
@@ -58,14 +62,12 @@ function montarLogin() {
 
 function obtenerCampos() {
   return {
-    correo: screen.getByLabelText(
-      'Correo electrónico',
-      { exact: true },
-    ),
-    password: screen.getByLabelText(
-      'Contraseña (4 a 10 caracteres)',
-      { exact: true },
-    ),
+    correo: screen.getByLabelText('Correo electrónico', {
+      exact: true,
+    }),
+    password: screen.getByLabelText('Contraseña', {
+      exact: true,
+    }),
   }
 }
 
@@ -75,7 +77,6 @@ async function completarLogin(
   password = 'clave123',
 ) {
   const campos = obtenerCampos()
-
   await usuario.type(campos.correo, correo)
   await usuario.type(campos.password, password)
 }
@@ -89,328 +90,222 @@ async function pulsarEntrar(usuario) {
   )
 }
 
-function crearCuenta(cambios = {}) {
-  return {
-    id: 'cuenta-101',
-    nombre: 'Ana',
-    apellido: 'Pérez',
-    correo: 'ana@gmail.com',
-    password: 'clave123',
-    rol: 'Cliente',
-    tipo: 'Registrado',
-    versionCuenta: 2,
-    ...cambios,
-  }
-}
-
-describe('LoginModal', () => {
+describe('LoginModal con API REST', () => {
   beforeEach(() => {
     sessionStorage.clear()
-
-    buscarCuentaPorCorreo.mockReset()
-    buscarCuentaPorCorreo.mockReturnValue(null)
+    vi.resetAllMocks()
   })
 
   afterEach(() => {
     sessionStorage.clear()
-    vi.restoreAllMocks()
   })
 
-  it('muestra el formulario y permite solicitar el cierre', async () => {
+  it('muestra el formulario y permite cerrar el modal', async () => {
     const usuario = userEvent.setup()
     const { cerrar } = montarLogin()
 
     expect(
-      screen.getByRole('dialog', {
-        name: 'Iniciar sesión',
-      }),
+      screen.getByRole('dialog', { name: 'Iniciar sesión' }),
     ).toBeInTheDocument()
-
-    const campos = obtenerCampos()
-
-    expect(campos.correo).toHaveValue('')
-    expect(campos.password).toHaveValue('')
-
-    expect(campos.password).toHaveAttribute(
+    expect(obtenerCampos().correo).toHaveValue('')
+    expect(obtenerCampos().password).toHaveAttribute(
       'type',
       'password',
     )
 
-    expect(
-      screen.queryByRole('status'),
-    ).not.toBeInTheDocument()
-
     await usuario.click(
-      screen.getByRole('button', {
-        name: 'Cerrar',
-        exact: true,
-      }),
+      screen.getByRole('button', { name: 'Cerrar' }),
     )
 
-    expect(cerrar).toHaveBeenCalledTimes(1)
+    expect(cerrar).toHaveBeenCalledOnce()
   })
 
-  it('rechaza los campos vacíos sin buscar una cuenta', async () => {
+  it('rechaza campos vacíos sin llamar a la API', async () => {
     const usuario = userEvent.setup()
-
     montarLogin()
 
     await pulsarEntrar(usuario)
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
+    expect(screen.getByRole('status')).toHaveTextContent(
       'Revisa los campos marcados en rojo',
     )
-
-    const campos = obtenerCampos()
-
-    expect(campos.correo).toHaveAttribute(
+    expect(obtenerCampos().correo).toHaveAttribute(
       'aria-invalid',
       'true',
     )
-
-    expect(campos.password).toHaveAttribute(
+    expect(obtenerCampos().password).toHaveAttribute(
       'aria-invalid',
       'true',
     )
-
-    expect(
-      screen.getByText('Ingrese su contraseña'),
-    ).toBeInTheDocument()
-
-    expect(
-      buscarCuentaPorCorreo,
-    ).not.toHaveBeenCalled()
-
-    expect(
-      sessionStorage.getItem('jugoseoUsuario'),
-    ).toBeNull()
+    expect(solicitarApi).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('jugoseoUsuario')).toBeNull()
   })
 
-  it('rechaza una contraseña demasiado corta', async () => {
+  it('rechaza un dominio de correo no permitido', async () => {
     const usuario = userEvent.setup()
-
     montarLogin()
 
-    await completarLogin(
-      usuario,
-      'ana@gmail.com',
-      '123',
-    )
-
+    await completarLogin(usuario, 'ana@example.com')
     await pulsarEntrar(usuario)
 
-    expect(
-      screen.getByText(
-        'La contraseña debe tener entre 4 y 10 caracteres',
-      ),
-    ).toBeInTheDocument()
-
-    expect(
-      obtenerCampos().password,
-    ).toHaveClass('is-invalid')
-
-    expect(
-      buscarCuentaPorCorreo,
-    ).not.toHaveBeenCalled()
+    expect(obtenerCampos().correo).toHaveClass('is-invalid')
+    expect(solicitarApi).not.toHaveBeenCalled()
   })
 
-  it('rechaza un correo con dominio no permitido', async () => {
+  it('envía credenciales normalizadas al endpoint de login', async () => {
     const usuario = userEvent.setup()
-
+    solicitarApi.mockResolvedValue(RESPUESTA_LOGIN)
     montarLogin()
 
-    await completarLogin(
-      usuario,
-      'ana@example.com',
-    )
-
+    await completarLogin(usuario, 'ANA@GMAIL.COM', 'clave123')
     await pulsarEntrar(usuario)
 
-    expect(
-      obtenerCampos().correo,
-    ).toHaveClass('is-invalid')
-
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Revisa los campos marcados en rojo',
-    )
-
-    expect(
-      buscarCuentaPorCorreo,
-    ).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(solicitarApi).toHaveBeenCalledWith(
+        '/api/v1/auth/login',
+        {
+          metodo: 'POST',
+          datos: {
+            correo: 'ana@gmail.com',
+            password: 'clave123',
+          },
+        },
+      )
+    })
   })
 
-  it('rechaza el acceso cuando la cuenta no existe', async () => {
+  it('guarda JWT y datos de sesión, cierra el modal y navega al inicio', async () => {
     const usuario = userEvent.setup()
+    solicitarApi.mockResolvedValue(RESPUESTA_LOGIN)
     const { cerrar } = montarLogin()
 
     await completarLogin(usuario)
     await pulsarEntrar(usuario)
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Correo o contraseña incorrectos',
+    await waitFor(() => {
+      expect(cerrar).toHaveBeenCalledOnce()
+    })
+
+    expect(screen.getByTestId('ruta-actual')).toHaveTextContent(
+      '/app/inicio',
     )
-
-    expect(
-      buscarCuentaPorCorreo,
-    ).toHaveBeenCalledWith('ana@gmail.com')
-
-    expect(cerrar).not.toHaveBeenCalled()
-
-    expect(
-      sessionStorage.getItem('jugoseoUsuario'),
-    ).toBeNull()
-
-    expect(
-      screen.getByTestId('ruta-actual'),
-    ).toHaveTextContent(/^\/$/)
-  })
-
-  it('rechaza una contraseña que no coincide con la cuenta', async () => {
-    const usuario = userEvent.setup()
-
-    buscarCuentaPorCorreo.mockReturnValue(
-      crearCuenta(),
-    )
-
-    montarLogin()
-
-    await completarLogin(
-      usuario,
-      'ana@gmail.com',
-      'otra123',
-    )
-
-    await pulsarEntrar(usuario)
-
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Correo o contraseña incorrectos',
-    )
-
-    expect(
-      sessionStorage.getItem('jugoseoUsuario'),
-    ).toBeNull()
-  })
-
-  it('guarda la sesión, cierra el modal y navega al inicio', async () => {
-    const usuario = userEvent.setup()
-
-    buscarCuentaPorCorreo.mockReturnValue(
-      crearCuenta(),
-    )
-
-    const { cerrar } = montarLogin()
-
-    await completarLogin(
-      usuario,
-      '  ANA@GMAIL.COM  ',
-    )
-
-    await pulsarEntrar(usuario)
-
-    expect(
-      buscarCuentaPorCorreo,
-    ).toHaveBeenCalledWith('ana@gmail.com')
 
     const sesion = JSON.parse(
       sessionStorage.getItem('jugoseoUsuario'),
     )
 
     expect(sesion).toEqual({
+      origen: 'api',
       usuario: 'Ana Pérez',
       correo: 'ana@gmail.com',
       rol: 'Cliente',
-      tipo: 'Registrado',
-      cuentaId: 'cuenta-101',
-      versionCuenta: 2,
+      tipo: null,
+      cuentaId: 101,
+      token: 'jwt-acceso-de-prueba',
+      tokenRenovacion: 'jwt-renovacion-de-prueba',
     })
-
     expect(sesion).not.toHaveProperty('password')
-
-    expect(cerrar).toHaveBeenCalledTimes(1)
-
-    expect(
-      screen.getByTestId('ruta-actual'),
-    ).toHaveTextContent(/^\/app\/inicio$/)
   })
 
-  it('rechaza una cuenta interna con un dominio incompatible', async () => {
+  it('permite enviar una contraseña corta de una cuenta antigua', async () => {
     const usuario = userEvent.setup()
+    solicitarApi.mockResolvedValue(RESPUESTA_LOGIN)
+    montarLogin()
 
-    buscarCuentaPorCorreo.mockReturnValue(
-      crearCuenta({
-        rol: 'Administrador',
-      }),
+    await completarLogin(usuario, 'ana@gmail.com', '123')
+    await pulsarEntrar(usuario)
+
+    await waitFor(() => {
+      expect(solicitarApi).toHaveBeenCalledWith(
+        '/api/v1/auth/login',
+        {
+          metodo: 'POST',
+          datos: { correo: 'ana@gmail.com', password: '123' },
+        },
+      )
+    })
+  })
+
+  it('muestra error de credenciales incorrectas sin crear sesión', async () => {
+    const usuario = userEvent.setup()
+    solicitarApi.mockRejectedValue(
+      new Error('Credenciales incorrectas'),
     )
-
     const { cerrar } = montarLogin()
 
     await completarLogin(usuario)
     await pulsarEntrar(usuario)
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Las cuentas Locutor y Administrador deben utilizar un correo @jugoseo.com.',
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Correo o contraseña incorrectos',
     )
-
+    expect(obtenerCampos().password).toHaveClass('is-invalid')
+    expect(sessionStorage.getItem('jugoseoUsuario')).toBeNull()
     expect(cerrar).not.toHaveBeenCalled()
-
-    expect(
-      sessionStorage.getItem('jugoseoUsuario'),
-    ).toBeNull()
   })
 
-  it('muestra un error si falla la consulta de la cuenta', async () => {
+  it('informa problemas de conexión con el servidor', async () => {
     const usuario = userEvent.setup()
-
-    buscarCuentaPorCorreo.mockImplementation(() => {
-      throw new Error('Error simulado de lectura')
-    })
-
+    solicitarApi.mockRejectedValue(
+      new Error('No se pudo conectar con el servidor.'),
+    )
     montarLogin()
 
     await completarLogin(usuario)
     await pulsarEntrar(usuario)
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'No se pudo iniciar sesión. Inténtalo nuevamente.',
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No se pudo conectar con el servidor.',
     )
-
-    expect(
-      sessionStorage.getItem('jugoseoUsuario'),
-    ).toBeNull()
+    expect(sessionStorage.getItem('jugoseoUsuario')).toBeNull()
   })
 
-  it('cierra el modal y navega al registro desde el enlace', async () => {
+  it('rechaza una respuesta sin token de renovación', async () => {
+    const usuario = userEvent.setup()
+    solicitarApi.mockResolvedValue({
+      ...RESPUESTA_LOGIN,
+      tokenRenovacion: null,
+    })
+    const { cerrar } = montarLogin()
+
+    await completarLogin(usuario)
+    await pulsarEntrar(usuario)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'El servidor devolvió una sesión no válida.',
+    )
+    expect(sessionStorage.getItem('jugoseoUsuario')).toBeNull()
+    expect(cerrar).not.toHaveBeenCalled()
+  })
+
+  it('rechaza una respuesta con rol no autorizado', async () => {
+    const usuario = userEvent.setup()
+    solicitarApi.mockResolvedValue({
+      ...RESPUESTA_LOGIN,
+      rol: 'Superusuario',
+    })
+    montarLogin()
+
+    await completarLogin(usuario)
+    await pulsarEntrar(usuario)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'El servidor devolvió una sesión no válida.',
+    )
+    expect(sessionStorage.getItem('jugoseoUsuario')).toBeNull()
+  })
+
+  it('permite ir al registro desde el enlace del modal', async () => {
     const usuario = userEvent.setup()
     const { cerrar } = montarLogin()
 
-    const enlace = screen.getByRole('link', {
-      name: 'Regístrate aquí',
-      exact: true,
-    })
-
-    expect(enlace).toHaveAttribute(
-      'href',
-      '/registro',
+    await usuario.click(
+      screen.getByRole('link', { name: 'Regístrate aquí' }),
     )
 
-    await usuario.click(enlace)
-
-    expect(cerrar).toHaveBeenCalledTimes(1)
-
-    expect(
-      screen.getByTestId('ruta-actual'),
-    ).toHaveTextContent(/^\/registro$/)
+    expect(cerrar).toHaveBeenCalledOnce()
+    expect(screen.getByTestId('ruta-actual')).toHaveTextContent(
+      '/registro',
+    )
   })
 })

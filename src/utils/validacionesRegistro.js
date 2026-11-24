@@ -95,8 +95,8 @@ export function validarRegistro(datos) {
 
   if (!datos.password) {
     errores.password = 'La contraseña es obligatoria.'
-  } else if (datos.password.length < 4 || datos.password.length > 10) {
-    errores.password = 'La contraseña debe tener entre 4 y 10 caracteres.'
+  } else if (datos.password.length < 8 || datos.password.length > 10) {
+    errores.password = 'La contraseña debe tener entre 8 y 10 caracteres.'
   }
 
   if (!datos.passwordConfirm) {
@@ -104,12 +104,22 @@ export function validarRegistro(datos) {
   } else if (datos.passwordConfirm !== datos.password) {
     errores.passwordConfirm = 'Las contraseñas no coinciden.'
   }
+  
+  if (datos.fechaNacimiento) {
+    const hoy = new Date()
 
-  if (
-    datos.fechaNacimiento &&
-    !fechaValida(datos.fechaNacimiento)
-  ) {
-    errores.fechaNacimiento = 'Ingresa una fecha válida.'
+    const fechaHoy = [
+      hoy.getFullYear(),
+      String(hoy.getMonth() + 1).padStart(2, '0'),
+      String(hoy.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    if (!fechaValida(datos.fechaNacimiento)) {
+      errores.fechaNacimiento = 'Ingresa una fecha válida.'
+    } else if (datos.fechaNacimiento >= fechaHoy) {
+      errores.fechaNacimiento =
+        'La fecha de nacimiento debe ser anterior a hoy.'
+    }
   }
 
   if (datos.direccion.trim().length > 300) {

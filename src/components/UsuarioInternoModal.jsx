@@ -27,13 +27,17 @@ const campos = [
     nombre: 'password',
     etiqueta: 'Contraseña',
     tipo: 'password',
+    minLength: 8,
     maxLength: 10,
+    placeholder: '8 a 10 caracteres',
   },
   {
     nombre: 'passwordConfirm',
     etiqueta: 'Confirmar contraseña',
     tipo: 'password',
+    minLength: 8,
     maxLength: 10,
+    placeholder: 'Repite tu contraseña',
   },
 ]
 
@@ -53,6 +57,7 @@ export default function UsuarioInternoModal({
 
   const [errores, setErrores] = useState({})
   const [errorGuardado, setErrorGuardado] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
   function cambiarCampo(evento) {
     const { name, value } = evento.target
@@ -70,8 +75,12 @@ export default function UsuarioInternoModal({
     setErrorGuardado('')
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault()
+
+    if (guardando) {
+      return
+    }
 
     const nuevosErrores = validarUsuarioInterno(
       datos,
@@ -85,10 +94,24 @@ export default function UsuarioInternoModal({
       return
     }
 
-    if (!guardar(datos)) {
+    setGuardando(true)
+
+    try {
+      const resultado = await guardar(datos)
+
+      if (!resultado) {
+        setErrorGuardado(
+          'No se pudo crear la cuenta. Revisa los datos e inténtalo nuevamente.',
+        )
+      }
+    } catch (error) {
       setErrorGuardado(
-        'No se pudo crear la cuenta. Revisa los datos e inténtalo nuevamente.',
+        error instanceof Error
+          ? error.message
+          : 'No se pudo crear la cuenta.',
       )
+    } finally {
+      setGuardando(false)
     }
   }
 
@@ -145,6 +168,7 @@ export default function UsuarioInternoModal({
                   }`}
                   value={datos[campo.nombre]}
                   onChange={cambiarCampo}
+                  minLength={campo.minLength}
                   maxLength={campo.maxLength}
                   placeholder={campo.placeholder}
                   autoComplete={
@@ -214,8 +238,9 @@ export default function UsuarioInternoModal({
             <button
               type="submit"
               className="btn jugoseo-btn-login"
+              disabled={guardando}
             >
-              Crear cuenta
+              {guardando ? 'Creando cuenta...' : 'Crear cuenta'}
             </button>
           </div>
         </form>

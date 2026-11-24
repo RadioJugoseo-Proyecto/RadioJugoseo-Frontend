@@ -1,50 +1,21 @@
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 
 import UsuarioInternoModal from './UsuarioInternoModal.jsx'
 import EditarUsuarioModal from './EditarUsuarioModal.jsx'
 
 import {
-  actualizarUsuario,
-  crearUsuarioInterno,
-  eliminarUsuario,
-  obtenerUsuariosAdministrables,
-} from '../utils/usuariosStorage.js'
+  listarUsuariosApi,
+  crearUsuarioInternoApi,
+  actualizarUsuarioApi,
+  eliminarUsuarioApi,
+} from '../services/usuariosApi.js'
 
 import {
   normalizarCorreo,
+  validarCorreoParaRol,
 } from '../utils/validacionesCorreo.js'
-
-function cargarPanel() {
-  try {
-    return {
-      usuarios: obtenerUsuariosAdministrables(),
-      error: '',
-    }
-  } catch {
-    return {
-      usuarios: [],
-      error:
-        'No se pudo cargar esta sección. Inténtalo nuevamente.',
-    }
-  }
-}
-
-function mensajeError(error) {
-  const mensajes = {
-    CUENTA_PROTEGIDA: 'Esta cuenta está protegida.',
-    CUENTA_NO_DISPONIBLE: 'La cuenta no está disponible.',
-    USUARIO_ASIGNADO:
-      'Reasigna o quita primero los programas vinculados a esta cuenta.',
-    EMISION_ACTIVA:
-      'Finaliza primero la emisión iniciada por esta cuenta.',
-    DATOS_INVALIDOS:
-      'Revisa los datos ingresados.',
-  }
-
-  return mensajes[error.codigo] ||
-    'No se pudo completar la operación. Inténtalo nuevamente.'
-}
 
 function formatearFecha(valor) {
   if (!valor) return '—'
@@ -56,72 +27,148 @@ function formatearFecha(valor) {
     : fecha.toLocaleDateString('es-CL')
 }
 
+function obtenerMensajeError(error) {
+  return error instanceof Error
+    ? error.message
+    : 'No se pudo completar la operación.'
+}
+
 export default function PanelUsuarios() {
   const { sesion } = useOutletContext()
 
-  const [estado, setEstado] = useState(cargarPanel)
+  const [estado, setEstado] = useState({
+    usuarios: [],
+    error: '',
+    cargando: true,
+  })
+
   const [mostrarCreacion, setMostrarCreacion] = useState(false)
   const [usuarioEditando, setUsuarioEditando] = useState(null)
   const [aviso, setAviso] = useState(null)
+  const [eliminandoId, setEliminandoId] = useState(null)
 
-  function guardarCreacion(datos) {
+  // Cargar usuarios reales desde MySQL al abrir el panel.
+  useEffect(() => {
+    let activo = true
+
+    listarUsuariosApi()
+      .then((usuarios) => {
+        if (activo) {
+          setEstado({
+            usuarios,
+            error: '',
+            cargando: false,
+          })
+        }
+      })
+      .catch((error) => {
+        if (activo) {
+          setEstado({
+            usuarios: [],
+            error: obtenerMensajeError(error),
+            cargando: false,
+          })
+        }
+      })
+
+    return () => {
+      activo = false
+    }
+  }, [])
+
+  // Actualizar el listado después de crear, editar o eliminar.
+  async function recargarUsuarios() {
     try {
-      const usuarios = crearUsuarioInterno(datos)
+      const usuarios = await listarUsuariosApi()
 
-      setEstado({ usuarios, error: '' })
-      setMostrarCreacion(false)
-      setAviso({ tipo: 'success', texto: 'Cuenta creada.' })
-
-      return true
-    } catch {
-      return false
+      setEstado({
+        usuarios,
+        error: '',
+        cargando: false,
+      })
+    } catch (error) {
+      setEstado((actual) => ({
+        ...actual,
+        error:
+          'La operación se completó, pero no se pudo ' +
+          'actualizar el listado. Recarga la página.',
+        cargando: false,
+      }))
     }
   }
 
-  function guardarEdicion(datos) {
+  // Crear una cuenta interna en MySQL.
+  async function guardarCreacion(datos) {
+    await crearUsuarioInternoApi(datos)
+
+    setMostrarCreacion(false)
+    setAviso({
+      tipo: 'success',
+      texto: 'Cuenta creada correctamente en MySQL.',
+    })
+
+    await recargarUsuarios()
+    return true
+  }
+
+  // Actualizar un usuario por su ID.
+  async function guardarEdicion(datos) {
     if (!usuarioEditando) {
-      return { ok: false, mensaje: 'La cuenta no está disponible.' }
+      return {
+        ok: false,
+        mensaje: 'La cuenta no está disponible.',
+      }
     }
 
     try {
-      const usuarios = actualizarUsuario(
-        usuarioEditando.correo,
-        datos,
-      )
-
-      setEstado({ usuarios, error: '' })
-      setUsuarioEditando(null)
-      setAviso({ tipo: 'success', texto: 'Cuenta actualizada.' })
-
-      return { ok: true }
+      await actualizarUsuarioApi(usuarioEditando.id, datos)
     } catch (error) {
       return {
         ok: false,
-        mensaje: mensajeError(error),
+        mensaje: obtenerMensajeError(error),
       }
     }
+
+    setUsuarioEditando(null)
+    setAviso({
+      tipo: 'success',
+      texto: 'Cuenta actualizada correctamente.',
+    })
+
+    await recargarUsuarios()
+    return { ok: true }
   }
 
-  function solicitarEliminacion(usuario) {
+  // Eliminar un usuario de MySQL.
+  async function solicitarEliminacion(usuario) {
     if (
       !window.confirm(
         `¿Eliminar la cuenta "${usuario.correo}"? ` +
-          'Esta acción no se puede deshacer desde la aplicación.',
+          'Esta acción no se puede deshacer.',
       )
     ) {
       return
     }
 
-    try {
-      const usuarios = eliminarUsuario(usuario.correo)
+    setEliminandoId(usuario.id)
+    setAviso(null)
 
-      setEstado({ usuarios, error: '' })
-      setAviso({ tipo: 'success', texto: 'Cuenta eliminada.' })
+    try {
+      await eliminarUsuarioApi(usuario.id)
+
+      setAviso({
+        tipo: 'success',
+        texto: 'Cuenta eliminada correctamente.',
+      })
+
+      await recargarUsuarios()
     } catch (error) {
       setAviso({
         tipo: 'danger',
-        texto: mensajeError(error),
+        texto: obtenerMensajeError(error),
       })
+    } finally {
+      setEliminandoId(null)
     }
   }
 
@@ -136,7 +183,7 @@ export default function PanelUsuarios() {
           <button
             type="button"
             className="btn jugoseo-btn-login"
-            disabled={Boolean(estado.error)}
+            disabled={estado.cargando || Boolean(estado.error)}
             onClick={() => {
               setAviso(null)
               setMostrarCreacion(true)
@@ -155,7 +202,9 @@ export default function PanelUsuarios() {
           </div>
         )}
 
-        {estado.error ? (
+        {estado.cargando ? (
+          <p role="status">Cargando usuarios...</p>
+        ) : estado.error ? (
           <div className="alert alert-danger" role="alert">
             {estado.error}
           </div>
@@ -175,49 +224,54 @@ export default function PanelUsuarios() {
               </thead>
 
               <tbody>
-                {estado.usuarios.map((usuario, indice) => {
+                {estado.usuarios.map((usuario) => {
                   const esPropia =
+                    usuario.id === sesion.cuentaId ||
                     normalizarCorreo(usuario.correo) ===
-                    normalizarCorreo(sesion.correo)
+                      normalizarCorreo(sesion.correo)
 
-                  const protegida =
-                    usuario.origen === 'Demostración' || esPropia
+                  const requiereRevision = Boolean(
+                    validarCorreoParaRol(
+                      usuario.correo,
+                      usuario.rol,
+                    ),
+                  )
 
                   return (
-                    <tr
-                      key={`${usuario.origen}-${usuario.correo}-${indice}`}
-                    >
+                    <tr key={usuario.id}>
                       <td>
                         {usuario.nombre} {usuario.apellido}
                       </td>
+
                       <td>
                         {usuario.correo}
 
-                        {usuario.requiereRevision && (
+                        {requiereRevision && (
                           <div className="text-warning small">
                             Revisar dominio o rol
                           </div>
                         )}
                       </td>
+
                       <td>{usuario.rol}</td>
                       <td>{usuario.tipo || '—'}</td>
-                      <td>{usuario.origen}</td>
+                      <td>MySQL</td>
+
                       <td>
                         {formatearFecha(usuario.fechaCreacion)}
                       </td>
 
                       <td>
-                        {protegida ? (
+                        {esPropia ? (
                           <span className="jugoseo-card-texto">
-                            {esPropia
-                              ? 'Tu cuenta'
-                              : 'Cuenta de demostración'}
+                            Tu cuenta
                           </span>
                         ) : (
                           <div className="d-flex flex-wrap gap-2">
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-light"
+                              disabled={eliminandoId !== null}
                               onClick={() => {
                                 setAviso(null)
                                 setUsuarioEditando(usuario)
@@ -229,11 +283,14 @@ export default function PanelUsuarios() {
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-danger"
+                              disabled={eliminandoId !== null}
                               onClick={() =>
                                 solicitarEliminacion(usuario)
                               }
                             >
-                              Eliminar
+                              {eliminandoId === usuario.id
+                                ? 'Eliminando...'
+                                : 'Eliminar'}
                             </button>
                           </div>
                         )}
@@ -256,7 +313,7 @@ export default function PanelUsuarios() {
 
         {usuarioEditando && (
           <EditarUsuarioModal
-            key={usuarioEditando.correo}
+            key={usuarioEditando.id}
             usuario={usuarioEditando}
             cerrar={() => setUsuarioEditando(null)}
             guardar={guardarEdicion}

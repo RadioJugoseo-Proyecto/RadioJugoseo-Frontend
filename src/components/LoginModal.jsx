@@ -3,9 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import Modal from 'react-bootstrap/Modal'
 
-import {
-  buscarCuentaPorCorreo,
-} from '../utils/cuentasLectura.js'
+import { solicitarApi } from '../services/api.js'
 
 import {
   normalizarCorreo,
@@ -20,26 +18,28 @@ export default function LoginModal({ mostrar, cerrar }) {
   const [password, setPassword] = useState('')
   const [errores, setErrores] = useState({})
   const [mensaje, setMensaje] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  function iniciarSesion(evento) {
+  async function iniciarSesion(evento) {
     evento.preventDefault()
+
+    if (enviando) {
+      return
+    }
 
     setMensaje('')
 
     const correoLimpio = normalizarCorreo(correo)
     const nuevosErrores = {}
-
     const errorCorreo = validarCorreoLogin(correoLimpio)
 
     if (errorCorreo) {
       nuevosErrores.correo = errorCorreo
     }
 
+    // No limitar la longitud al iniciar sesión: pueden existir cuentas antiguas.
     if (!password) {
       nuevosErrores.password = 'Ingrese su contraseña'
-    } else if (password.length < 4 || password.length > 10) {
-      nuevosErrores.password =
-        'La contraseña debe tener entre 4 y 10 caracteres'
     }
 
     setErrores(nuevosErrores)
@@ -49,61 +49,67 @@ export default function LoginModal({ mostrar, cerrar }) {
       return
     }
 
+    setEnviando(true)
+
     try {
-      const cuenta = buscarCuentaPorCorreo(correoLimpio)
+      const respuesta = await solicitarApi('/api/v1/auth/login', {
+        metodo: 'POST',
+        datos: {
+          correo: correoLimpio,
+          password,
+        },
+      })
 
-      if (!cuenta || cuenta.password !== password) {
-        setErrores({
-          password: 'Correo o contraseña incorrectos',
-        })
+      const correoRespuesta = normalizarCorreo(respuesta?.correo || '')
+      const rol = respuesta?.rol
 
-        setMensaje('Correo o contraseña incorrectos')
-        return
+      if (
+        !['Cliente', 'Locutor', 'Administrador'].includes(rol) ||
+        !correoRespuesta ||
+        validarCorreoParaRol(correoRespuesta, rol) ||
+        !Number.isSafeInteger(respuesta?.id) ||
+        respuesta.id <= 0 ||
+        typeof respuesta.nombre !== 'string' ||
+        !respuesta.nombre.trim() ||
+        typeof respuesta.token !== 'string' ||
+        !respuesta.token.trim() ||
+        typeof respuesta.tokenRenovacion !== 'string' ||
+        !respuesta.tokenRenovacion.trim()
+      ) {
+        throw new Error('El servidor devolvió una sesión no válida.')
       }
 
-      const rol = cuenta.rol || 'Cliente'
-
-      const errorCuenta = validarCorreoParaRol(
-        correoLimpio,
-        rol,
-      )
-
-      if (errorCuenta) {
-        setMensaje(errorCuenta)
-        return
-      }
-
-      const nombre = [
-        cuenta.nombre,
-        cuenta.apellido,
-      ]
-        .filter((parte) => typeof parte === 'string')
-        .join(' ')
-        .trim()
-
-      if (!nombre) {
-        setMensaje('No se pudo iniciar sesión.')
-        return
-      }
-
+      // Se conserva al recargar la pestaña, pero no se guarda la contraseña.
       sessionStorage.setItem(
         'jugoseoUsuario',
         JSON.stringify({
-          usuario: nombre,
-          correo: correoLimpio,
+          origen: 'api',
+          usuario: respuesta.nombre.trim(),
+          correo: correoRespuesta,
           rol,
-          tipo: cuenta.tipo || null,
-          cuentaId: cuenta.id || null,
-          versionCuenta: cuenta.versionCuenta ?? 0,
+          tipo: null,
+          cuentaId: respuesta.id,
+          token: respuesta.token,
+          tokenRenovacion: respuesta.tokenRenovacion,
         }),
       )
 
+      setPassword('')
       cerrar()
       navigate('/app/inicio', { replace: true })
-    } catch {
-      setMensaje(
-        'No se pudo iniciar sesión. Inténtalo nuevamente.',
-      )
+    } catch (error) {
+      const detalle = error instanceof Error ? error.message : ''
+      const credencialesInvalidas =
+        /credenciales incorrectas|correo o contraseña incorrectos|\b401\b/i.test(detalle)
+
+      if (credencialesInvalidas) {
+        setErrores({ password: 'Correo o contraseña incorrectos' })
+        setMensaje('Correo o contraseña incorrectos')
+      } else {
+        setMensaje(detalle || 'No se pudo iniciar sesión. Inténtalo nuevamente.')
+      }
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -174,7 +180,7 @@ export default function LoginModal({ mostrar, cerrar }) {
               htmlFor="loginPassword"
               className="form-label"
             >
-              Contraseña (4 a 10 caracteres)
+              Contraseña
             </label>
 
             <input
@@ -185,7 +191,6 @@ export default function LoginModal({ mostrar, cerrar }) {
               }`}
               placeholder="••••••••"
               autoComplete="current-password"
-              maxLength={10}
               value={password}
               onChange={(evento) => {
                 setPassword(evento.target.value)
@@ -208,8 +213,9 @@ export default function LoginModal({ mostrar, cerrar }) {
           <button
             type="submit"
             className="btn jugoseo-btn-login w-100"
+            disabled={enviando}
           >
-            Entrar
+            {enviando ? 'Ingresando...' : 'Entrar'}
           </button>
         </form>
 

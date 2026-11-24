@@ -241,7 +241,7 @@ describe('EditarUsuarioModal', () => {
 
     expect(
       screen.getByText(
-        'La contraseña debe tener entre 4 y 10 caracteres.',
+        'La contraseña debe tener entre 8 y 10 caracteres.',
       ),
     ).toBeInTheDocument()
 
