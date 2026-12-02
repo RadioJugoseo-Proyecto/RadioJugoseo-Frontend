@@ -86,7 +86,7 @@ export default function PanelUsuarios() {
         error: '',
         cargando: false,
       })
-    } catch (error) {
+    } catch {
       setEstado((actual) => ({
         ...actual,
         error:
