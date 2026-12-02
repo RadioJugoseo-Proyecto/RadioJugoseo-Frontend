@@ -17,7 +17,7 @@ import DetallePrograma from './components/DetallePrograma.jsx'
 import Noticias from './components/Noticias.jsx'
 import DetalleNoticia from './components/DetalleNoticia.jsx'
 import Tienda from './components/Tienda.jsx'
-import PanelProgramas from './components/PanelProgramas.jsx'
+import PanelLocutorApi from './components/PanelLocutorApi.jsx'
 import PanelProgramasApi from './components/PanelProgramasApi.jsx'
 import PanelAdmin from './components/PanelAdmin.jsx'
 import PanelProductos from './components/PanelProductos.jsx'
@@ -101,7 +101,7 @@ export default function App() {
               >
                 <Route
                   path="locutor"
-                  element={<PanelProgramas />}
+                  element={<PanelLocutorApi />}
                 />
               </Route>
 

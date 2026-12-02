@@ -10,6 +10,7 @@ import {
 } from '../services/programasApi.js'
 
 import { listarUsuariosApi } from '../services/usuariosApi.js'
+import { obtenerHorarios } from '../utils/horariosProgramaApi.js'
 
 const nombresDias = {
   MONDAY: 'Lunes',
@@ -57,7 +58,7 @@ export default function PanelProgramasApi() {
         setProgramas(datosProgramas)
         setLocutores(
           datosUsuarios.filter(
-            (usuario) => usuario.rol === 'Locutor',
+            (usuario) => usuario.rol === 'Locutor' && usuario.activo !== false,
           ),
         )
         setError('')
@@ -110,7 +111,7 @@ export default function PanelProgramasApi() {
 
       setAviso({
         tipo: 'success',
-        texto: 'Programa actualizado en MySQL.',
+        texto: 'Programa actualizado correctamente.',
       })
     } else {
       const nuevo = await crearProgramaApi(datos)
@@ -119,7 +120,7 @@ export default function PanelProgramasApi() {
 
       setAviso({
         tipo: 'success',
-        texto: 'Programa creado en MySQL.',
+        texto: 'Programa creado correctamente.',
       })
     }
   }
@@ -145,7 +146,7 @@ export default function PanelProgramasApi() {
 
       setAviso({
         tipo: 'success',
-        texto: 'Programa eliminado de MySQL.',
+        texto: 'Programa eliminado correctamente.',
       })
     } catch (errorSolicitud) {
       setAviso({
@@ -163,7 +164,7 @@ export default function PanelProgramasApi() {
     if (id == null) return 'Sin asignar'
 
     const locutor = locutores.find(
-      (usuario) => usuario.id === id,
+      (usuario) => String(usuario.id) === String(id),
     )
 
     return locutor
@@ -190,7 +191,7 @@ export default function PanelProgramasApi() {
         </div>
 
         <p className="jugoseo-card-texto">
-          Programas registrados en la base de datos MySQL.
+          Administra la programación, el contenido y los locutores de la radio.
         </p>
 
         {aviso && (
@@ -210,7 +211,7 @@ export default function PanelProgramasApi() {
           </div>
         ) : programas.length === 0 ? (
           <div className="alert alert-info" role="status">
-            Todavía no hay programas registrados en MySQL.
+            Todavía no hay programas registrados.
             Puedes crear el primero.
           </div>
         ) : (
@@ -227,18 +228,15 @@ export default function PanelProgramasApi() {
                       'Sin descripción.'}
                   </p>
 
-                  <p className="jugoseo-card-texto">
-                    <strong>Día:</strong>{' '}
-                    {nombresDias[programa.diaSemana] ||
-                      programa.diaSemana}
-                  </p>
-
-                  <p className="jugoseo-card-texto">
-                    <strong>Horario:</strong>{' '}
-                    {mostrarHora(programa.horaInicio)}
-                    {' - '}
-                    {mostrarHora(programa.horaFin)}
-                  </p>
+                  <p className="jugoseo-card-texto mb-1"><strong>Horarios:</strong></p>
+                  <ul className="jugoseo-card-texto ps-3">
+                    {obtenerHorarios(programa).map((h, i) => (
+                      <li key={`${h.diaSemana}-${h.horaInicio}-${i}`}>
+                        {nombresDias[h.diaSemana] || h.diaSemana}: {mostrarHora(h.horaInicio)} - {mostrarHora(h.horaFin)}
+                        {h.horaFin < h.horaInicio ? ' (día siguiente)' : ''}
+                      </li>
+                    ))}
+                  </ul>
 
                   <p className="jugoseo-card-texto">
                     <strong>Locutor:</strong>{' '}
