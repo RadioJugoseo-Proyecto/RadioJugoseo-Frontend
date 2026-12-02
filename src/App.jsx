@@ -18,6 +18,7 @@ import Noticias from './components/Noticias.jsx'
 import DetalleNoticia from './components/DetalleNoticia.jsx'
 import Tienda from './components/Tienda.jsx'
 import PanelProgramas from './components/PanelProgramas.jsx'
+import PanelProgramasApi from './components/PanelProgramasApi.jsx'
 import PanelAdmin from './components/PanelAdmin.jsx'
 import PanelProductos from './components/PanelProductos.jsx'
 import PanelUsuarios from './components/PanelUsuarios.jsx'
@@ -127,9 +128,7 @@ export default function App() {
 
                   <Route
                     path="programas"
-                    element={
-                      <PanelProgramas permitirAltasBajas />
-                    }
+                    element={<PanelProgramasApi />}
                   />
 
                   <Route
