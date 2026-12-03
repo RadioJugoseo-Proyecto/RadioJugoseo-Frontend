@@ -1,0 +1,22 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { solicitarApi } from '../services/api.js'
+import { listarProductosApi, guardarProductoApi, eliminarProductoApi, obtenerCarritoApi, agregarItemApi, cambiarCantidadApi, eliminarItemApi, vaciarCarritoApi, confirmarPedidoApi, listarPedidosApi, avanzarPedidoApi, cancelarPedidoApi, conflictosCarrito, firmaCarrito } from '../services/tiendaApi.js'
+vi.mock('../services/api.js',()=>({solicitarApi:vi.fn()}))
+const p={id:1,codigo:'POL001',nombre:'Polera',categoria:'Poleras',descripcion:'Prueba',precio:1000,stock:5,imagenUrl:'img/polera.png'}
+const item={productoId:1,nombre:'Polera',precio:1000,cantidad:2,stockDisponible:5,subtotal:2000}
+const pedido={id:3,usuarioId:2,estado:'PENDIENTE',total:2000,detalles:[{productoId:1,nombre:'Polera',precioUnitario:1000,cantidad:2,subtotal:2000}]}
+beforeEach(()=>vi.resetAllMocks())
+describe('Tienda REST',()=>{
+  it('lee catálogo público y adapta imagenUrl',async()=>{solicitarApi.mockResolvedValue([p]);expect(await listarProductosApi()).toEqual([{...p,imagen:p.imagenUrl}]);expect(solicitarApi).toHaveBeenCalledWith('/api/v1/productos',{token:''})})
+  it('rechaza catálogo inválido',async()=>{solicitarApi.mockResolvedValue({});await expect(listarProductosApi()).rejects.toThrow()})
+  it('crea y actualiza productos con el contrato REST',async()=>{solicitarApi.mockResolvedValue(p);const d={...p,imagen:'polera.png',codigo:' pol001 '};await guardarProductoApi(null,d);await guardarProductoApi(1,d);expect(solicitarApi).toHaveBeenNthCalledWith(1,'/api/v1/productos',{metodo:'POST',datos:{codigo:'POL001',nombre:'Polera',descripcion:'Prueba',categoria:'Poleras',precio:1000,stock:5,imagenUrl:'img/polera.png'}});expect(solicitarApi).toHaveBeenNthCalledWith(2,'/api/v1/productos/1',expect.objectContaining({metodo:'PUT'}))})
+  it('elimina por identificador',async()=>{await eliminarProductoApi(1);expect(solicitarApi).toHaveBeenCalledWith('/api/v1/productos/1',{metodo:'DELETE'})})
+  it('obtiene el carrito del usuario y adapta identificadores',async()=>{solicitarApi.mockResolvedValue({items:[item]});expect(await obtenerCarritoApi()).toEqual([{...item,id:1}]);expect(solicitarApi).toHaveBeenCalledWith('/api/v1/carrito')})
+  it('agrega y cambia cantidades en el servidor',async()=>{solicitarApi.mockResolvedValue({items:[item]});await agregarItemApi(1,2);await cambiarCantidadApi(1,3);expect(solicitarApi).toHaveBeenNthCalledWith(1,'/api/v1/carrito/items',{metodo:'POST',datos:{productoId:1,cantidad:2}});expect(solicitarApi).toHaveBeenNthCalledWith(2,'/api/v1/carrito/items/1',{metodo:'PUT',datos:{cantidad:3}})})
+  it('quita artículos y vacía el carrito en el servidor',async()=>{solicitarApi.mockResolvedValue({items:[]});await eliminarItemApi(1);await vaciarCarritoApi();expect(solicitarApi).toHaveBeenNthCalledWith(1,'/api/v1/carrito/items/1',{metodo:'DELETE'});expect(solicitarApi).toHaveBeenNthCalledWith(2,'/api/v1/carrito',{metodo:'DELETE'})})
+  it('confirma un pedido desde el carrito autenticado',async()=>{solicitarApi.mockResolvedValue(pedido);expect(await confirmarPedidoApi([{...item,id:1}])).toEqual(pedido);expect(solicitarApi).toHaveBeenCalledWith('/api/v1/pedidos',{metodo:'POST',datos:{articulos:[{productoId:1,cantidad:2,precioUnitario:1000}]}})})
+  it('separa historial propio y administración',async()=>{solicitarApi.mockResolvedValue([pedido]);expect((await listarPedidosApi())[0].articulos[0].precio).toBe(1000);await listarPedidosApi(true);expect(solicitarApi).toHaveBeenNthCalledWith(1,'/api/v1/pedidos/mios');expect(solicitarApi).toHaveBeenNthCalledWith(2,'/api/v1/pedidos')})
+  it('avanza y cancela pedidos mediante PATCH',async()=>{await avanzarPedidoApi(3,'PREPARANDO');await cancelarPedidoApi(3,'Prueba');expect(solicitarApi).toHaveBeenNthCalledWith(1,'/api/v1/pedidos/3/estado',{metodo:'PATCH',datos:{estado:'PREPARANDO'}});expect(solicitarApi).toHaveBeenNthCalledWith(2,'/api/v1/pedidos/3/cancelar',{metodo:'PATCH',datos:{motivo:'Prueba'}})})
+  it('detecta artículos retirados y stock insuficiente',()=>{expect(conflictosCarrito([{...item,id:1,cantidad:6},{...item,id:2}],[p])).toEqual({1:expect.stringContaining('5 unidades'),2:expect.stringContaining('no disponible')})})
+  it('detecta cambios de cantidades y precio antes de confirmar',()=>{const i={...item,id:1};expect(firmaCarrito([i])).not.toBe(firmaCarrito([{...i,precio:1100}]));expect(firmaCarrito([i])).not.toBe(firmaCarrito([{...i,cantidad:3}]))})
+})

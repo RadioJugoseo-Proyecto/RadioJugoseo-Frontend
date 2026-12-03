@@ -16,14 +16,14 @@ import Programas from './components/Programas.jsx'
 import DetallePrograma from './components/DetallePrograma.jsx'
 import Noticias from './components/Noticias.jsx'
 import DetalleNoticia from './components/DetalleNoticia.jsx'
-import Tienda from './components/Tienda.jsx'
+import Tienda from './components/TiendaApi.jsx'
 import PanelLocutorApi from './components/PanelLocutorApi.jsx'
 import PanelProgramasApi from './components/PanelProgramasApi.jsx'
 import PanelAdmin from './components/PanelAdmin.jsx'
-import PanelProductos from './components/PanelProductos.jsx'
+import PanelProductos from './components/PanelProductosApi.jsx'
 import PanelUsuarios from './components/PanelUsuarios.jsx'
-import HistorialPedidos from './components/HistorialPedidos.jsx'
-import PanelPedidos from './components/PanelPedidos.jsx'
+import HistorialPedidos from './components/PedidosApi.jsx'
+import { PanelPedidosApi as PanelPedidos } from './components/PedidosApi.jsx'
 
 export default function App() {
   return (
