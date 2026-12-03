@@ -165,6 +165,36 @@ export default function App() {
             element={<Navigate to="/" replace />}
           />
         </Routes>
+
+        <footer className="bg-dark text-light border-top border-secondary py-4">
+          <div className="container">
+            <div className="row align-items-center g-3">
+              <div className="col-12 col-md-6 text-center text-md-start">
+                <strong className="fs-5">
+                  JUGOSEO<span className="jugoseo-brand-dot">.com</span>
+                </strong>
+                <p className="small text-light opacity-75 mb-0">
+                  La radio online que suena sin parar.
+                </p>
+              </div>
+
+              <div className="col-12 col-md-6 text-center text-md-end">
+                <p className="mb-1">
+                  Radio, música y comunidad
+                </p>
+                <p className="small opacity-75 mb-0">
+                  Proyecto académico · Desarrollo Fullstack II
+                </p>
+              </div>
+            </div>
+
+            <hr className="border-secondary" />
+
+            <p className="small text-center opacity-75 mb-0">
+              Radio Jugoseo · 2026
+            </p>
+          </div>
+        </footer>
       </div>
     </>
   )
