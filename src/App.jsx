@@ -16,13 +16,14 @@ import Programas from './components/Programas.jsx'
 import DetallePrograma from './components/DetallePrograma.jsx'
 import Noticias from './components/Noticias.jsx'
 import DetalleNoticia from './components/DetalleNoticia.jsx'
-import Tienda from './components/Tienda.jsx'
-import PanelProgramas from './components/PanelProgramas.jsx'
+import Tienda from './components/TiendaApi.jsx'
+import PanelLocutorApi from './components/PanelLocutorApi.jsx'
+import PanelProgramasApi from './components/PanelProgramasApi.jsx'
 import PanelAdmin from './components/PanelAdmin.jsx'
-import PanelProductos from './components/PanelProductos.jsx'
+import PanelProductos from './components/PanelProductosApi.jsx'
 import PanelUsuarios from './components/PanelUsuarios.jsx'
-import HistorialPedidos from './components/HistorialPedidos.jsx'
-import PanelPedidos from './components/PanelPedidos.jsx'
+import HistorialPedidos from './components/PedidosApi.jsx'
+import { PanelPedidosApi as PanelPedidos } from './components/PedidosApi.jsx'
 
 export default function App() {
   return (
@@ -100,7 +101,7 @@ export default function App() {
               >
                 <Route
                   path="locutor"
-                  element={<PanelProgramas />}
+                  element={<PanelLocutorApi />}
                 />
               </Route>
 
@@ -127,9 +128,7 @@ export default function App() {
 
                   <Route
                     path="programas"
-                    element={
-                      <PanelProgramas permitirAltasBajas />
-                    }
+                    element={<PanelProgramasApi />}
                   />
 
                   <Route
@@ -166,6 +165,36 @@ export default function App() {
             element={<Navigate to="/" replace />}
           />
         </Routes>
+
+        <footer className="bg-dark text-light border-top border-secondary py-4">
+          <div className="container">
+            <div className="row align-items-center g-3">
+              <div className="col-12 col-md-6 text-center text-md-start">
+                <strong className="fs-5">
+                  JUGOSEO<span className="jugoseo-brand-dot">.com</span>
+                </strong>
+                <p className="small text-light opacity-75 mb-0">
+                  La radio online que suena sin parar.
+                </p>
+              </div>
+
+              <div className="col-12 col-md-6 text-center text-md-end">
+                <p className="mb-1">
+                  Radio, música y comunidad
+                </p>
+                <p className="small opacity-75 mb-0">
+                  Proyecto académico · Desarrollo Fullstack II
+                </p>
+              </div>
+            </div>
+
+            <hr className="border-secondary" />
+
+            <p className="small text-center opacity-75 mb-0">
+              Radio Jugoseo · 2026
+            </p>
+          </div>
+        </footer>
       </div>
     </>
   )

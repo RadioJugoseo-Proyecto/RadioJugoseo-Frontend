@@ -81,6 +81,7 @@ export async function solicitarApi(
     if (!renovacion.ok) {
       if (renovacion.status === 401 || renovacion.status === 403) {
         sessionStorage.removeItem(CLAVE_SESION)
+        window.dispatchEvent(new Event('jugoseo:sesion-invalida'))
         throw new Error('Tu sesión expiró. Inicia sesión nuevamente.')
       }
 
@@ -102,6 +103,7 @@ export async function solicitarApi(
       nuevaSesion.rol !== sesion.rol
     ) {
       sessionStorage.removeItem(CLAVE_SESION)
+        window.dispatchEvent(new Event('jugoseo:sesion-invalida'))
       throw new Error('No se pudo validar la renovación de la sesión.')
     }
 

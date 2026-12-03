@@ -1,4 +1,4 @@
-import {
+﻿import {
   act,
   cleanup,
   fireEvent,
@@ -19,9 +19,9 @@ import {
 
 import ReproductorRadio from '../components/ReproductorRadio.jsx'
 
-import useEmision from '../hooks/useEmision.js'
+import useEmision from '../hooks/useEmisionApi.js'
 
-vi.mock('../hooks/useEmision.js', () => ({
+vi.mock('../hooks/useEmisionApi.js', () => ({
   default: vi.fn(),
 }))
 

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 
-import useEmision from '../hooks/useEmision.js'
+import useEmision from '../hooks/useEmisionApi.js'
 
 const STREAM = 'https://stream.zeno.fm/f3wvbbqmdg8uv'
 
